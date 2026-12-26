@@ -2,23 +2,26 @@ import { useState } from 'react'
 import './App.css'
 import Dessert from './components/Dessert'
 import desserts from './data.json'
-import { use } from 'react'
 import Cart from './components/Cart'
+import { OrderConfirmed } from './components/Icons'
 
 function App() {
-  //State-ში ვინახავ დესერტებზე ინფორმაციას
   const [dessertsData, setDessertsData] = useState(desserts.map((dessert) => {
     return { ...dessert, quantity: 0 }
   }))
+  const [orderConfirmed, setOrderConfirmed] = useState(false)
 
-  //დესერტის რაოდენობას ვცვლით +1,-1, ან -რაოდენობით ანუ ვანულებთ
   const changeQuantity = (dessert, changeAmount) => {
-    dessert.quantity += changeAmount;
-    const newList = dessertsData.filter((currentDessert) => { //ახალ სიაში ვინახავთ ყველა ძველ დესერტს და გადმოცემულს ვინახავთ ახალი რაოდენობით
-      if (dessert === currentDessert) return { ...dessert, quantity: dessert.quantity}
-      else return currentDessert
-    })
-    setDessertsData(newList)//ვანახლებ დესერტების მონაცემებს
+    setDessertsData((currentDesserts) => currentDesserts.map((currentDessert) =>
+      currentDessert.name === dessert.name
+        ? { ...currentDessert, quantity: Math.max(0, currentDessert.quantity + changeAmount) }
+        : currentDessert
+    ))
+  }
+
+  const startNewOrder = () => {
+    setDessertsData((currentDesserts) => currentDesserts.map((dessert) => ({ ...dessert, quantity: 0 })))
+    setOrderConfirmed(false)
   }
 
 
@@ -29,16 +32,29 @@ function App() {
           <h1>Desserts</h1>
           <div className='dessert-listings'>
             {dessertsData.map((currentDessert) => {
-              return <Dessert dessert={currentDessert} changeQuantity={changeQuantity} /> /*Dessert კომპონენტს ვაწვდი საჭირო ინფორმაციას და ვარენდერებ ყველას*/
+              return <Dessert key={currentDessert.name} dessert={currentDessert} changeQuantity={changeQuantity} />
             })}
           </div>
         </section>
         <section className='cart-section'> 
-          {/*Cart კომპონენტს ვაწვდი საჭირო ინფორმაციას და ვარენდერებ */}
-          <Cart desserts={dessertsData} changeQuantity={changeQuantity} />
+          <Cart desserts={dessertsData} changeQuantity={changeQuantity} onConfirm={() => setOrderConfirmed(true)} />
         </section>
       </section>
-
+      {orderConfirmed && <div className="confirmation-backdrop">
+        <section className="confirmation-dialog" role="dialog" aria-modal="true" aria-labelledby="confirmation-title">
+          <OrderConfirmed />
+          <h2 id="confirmation-title">Order Confirmed</h2>
+          <p>We hope you enjoy your food!</p>
+          <ul className="confirmation-items">
+            {dessertsData.filter((dessert) => dessert.quantity > 0).map((dessert) => <li key={dessert.name}>
+              <img src={`https://res.cloudinary.com/dc2c49xov/desserts/${dessert.images.thumbnail}`} alt="" />
+              <div><strong>{dessert.name}</strong><p>{dessert.quantity}x @ ${dessert.price.toFixed(2)}</p></div>
+              <strong>${(dessert.quantity * dessert.price).toFixed(2)}</strong>
+            </li>)}
+          </ul>
+          <button className="confirm-order-btn" onClick={startNewOrder}>Start New Order</button>
+        </section>
+      </div>}
     </>
   )
 }
